@@ -9,7 +9,7 @@ const day=t=>num(t)?new Date(t).toLocaleString('nl-BE',{weekday:'short',day:'num
 // spots die tijdens deze rit gezet zijn
 const during=t=>{const a=t.pts[0][2],b=t.pts.at(-1)[2];return spots().filter(s=>!s.man&&s.t>=a-6e4&&s.t<=b+3e5&&t.pts.some(p=>dist(p,s.p)<150))};
 function stats(t){const p=t.pts;let mv=0;for(let i=1;i<p.length;i++){const s=(p[i][2]-p[i-1][2])/1000;if(s>0&&dist(p[i-1],p[i])/s>1)mv+=s}return{km:len(p),min:(p.at(-1)[2]-p[0][2])/6e4,mv:mv/60}}
-function logbook(){view='log';back=home;gV.clearLayers();gR.clearLayers();ways=[];const T=tracks(),c=all.sync;
+function logbook(){view='log';clearGo();back=home;gV.clearLayers();gR.clearLayers();ways=[];const T=tracks(),c=all.sync;
  $('#sheet').innerHTML=`<h2>Logboek</h2>${T.length?T.map(t=>{const s=stats(t),n=during(t).length;return`<button class="card tr" data-id="${t.id}"><b>${esc(day(t.pts[0][2]))}</b><br>${s.km.toFixed(1)} km, ${dur(s.min)}${n?', '+n+(n==1?' spot':' spots'):''}</button>`}).join(''):'<p id="und">Nog geen ritten op dit toestel.</p>'}
  <p id="und">${c?'Gekoppeld met je andere toestellen. '+esc(syMsg):'Je ritten staan nu alleen op dit toestel.'}</p><div class="r"><button id="bk">Terug</button>${c?'<button id="nu">Nu bijwerken</button>':''}<button id="kp"${c?'':' class="p"'}>${c?'Koppeling':'Andere toestellen koppelen'}</button></div>`;
  document.querySelectorAll('.tr').forEach(b=>b.onclick=()=>rideView(b.dataset.id));$('#bk').onclick=home;$('#kp').onclick=pairView;if(c)$('#nu').onclick=()=>sync(true);
@@ -39,7 +39,7 @@ async function pairView(){view='koppel';gV.clearLayers();const c=all.sync;if(!c)
  $('#bk').onclick=logbook;$('#cp').onclick=()=>navigator.clipboard.writeText(code(c)).then(()=>say('Gekopieerd.')).catch(()=>say('Kopiëren lukte niet. Gebruik de QR-code.'));
  let sure;$('#ux').onclick=e=>{if(!sure){sure=1;e.target.textContent='Zeker? Ritten blijven staan';return}delete all.sync;del('sync');logbook()};
  try{if(!window.qrcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='qr.js';s.onload=ok;s.onerror=no;document.head.append(s)});const q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#k='+code(c));q.make();const e=$('#qr');if(e)e.innerHTML=q.createSvgTag({cellSize:4,margin:16,scalable:true})}catch(e){const x=$('#qr');if(x)x.textContent='De QR-code laadt niet. Kopieer de code.'}}
-function askPair(){const q=readCode(decodeURIComponent(location.hash));if(!/^#k=/.test(location.hash))return;history.replaceState(null,'',location.pathname);if(!q||ride)return say('Deze koppelcode klopt niet.');view='koppel';
+function askPair(){const g=location.hash&&!/^#k=/.test(location.hash)&&readLL(location.hash);if(g&&!ride)return goTo(g);const q=readCode(decodeURIComponent(location.hash));if(!/^#k=/.test(location.hash))return;history.replaceState(null,'',location.pathname);if(!q||ride)return say('Deze koppelcode klopt niet.');view='koppel';
  $('#sheet').innerHTML=`<h2>Dit toestel koppelen?</h2><p class="st">Je ritten, spots en foto's van dit toestel gaan naar <b>${esc(q.repo)}</b>, en die van daar komen hierheen.</p><div class="r"><button id="bk">Nee</button><button class="p" id="ok">Koppel</button></div>`;$('#bk').onclick=home;$('#ok').onclick=()=>pair(q)}
 // ---- bijwerken: eerst binnenhalen, dan wegschrijven; één bestand per rit of spot ----
 const later=(ms=8000)=>{if(!all.sync)return;clearTimeout(syT);syT=setTimeout(()=>sync(),ms)};
