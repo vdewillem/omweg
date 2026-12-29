@@ -20,6 +20,9 @@ function build(els,opt){
       let b=[90,180,-90,-180];for(const r of rings)for(const q of r)if(q){b[0]=Math.min(b[0],q.lat);b[1]=Math.min(b[1],q.lon);b[2]=Math.max(b[2],q.lat);b[3]=Math.max(b[3],q.lon)}
       (res?areas:parks).push({rings,b})}}
   const within=(l,q)=>l.some(a=>q.lat>=a.b[0]&&q.lat<=a.b[2]&&q.lon>=a.b[1]&&q.lon<=a.b[3]&&inRings(q.lat,q.lon,a.rings)),reserve=q=>within(areas,q);
+  // leuke stukken: vakjes van ~20 m rond de lijn
+  const nice=new Set(),cell=(la,lo)=>Math.round(la/2e-4)+'_'+Math.round(lo/3e-4);
+  for(const l of opt.nice||[])for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],n=Math.ceil(dist(a,b)/10)||1;if(n>60)continue;for(let j=0;j<=n;j++){const x=Math.round((a[0]+(b[0]-a[0])*j/n)/2e-4),y=Math.round((a[1]+(b[1]-a[1])*j/n)/3e-4);for(const u of[-1,0,1])for(const v of[-1,0,1])nice.add((x+u)+'_'+(y+v))}}
   const add=(a,b,o)=>{let l=adj.get(a);if(!l)adj.set(a,l=[]);l.push([b,o]);if(!adj.has(b))adj.set(b,[])};
   for(const e of els){const t=e.tags||{},h=t.highway;if(e.type!='way'||!h||!e.geometry)continue;const foot=!!opt.foot&&footOk(t);if(!foot&&!ROADS.has(h))continue;
     const acc=t.motorcycle||t.motor_vehicle||t.vehicle||t.access;
@@ -37,6 +40,7 @@ function build(els,opt){
       if((unp&&(bar[ka]||bar[kb]))||HARD.has(bar[ka])||HARD.has(bar[kb]))continue;
       pos.set(ka,[a.lat,a.lon]);pos.set(kb,[b.lat,b.lon]);
       const A=[a.lat,a.lon],o={d:dist(A,[b.lat,b.lon]),unp,rough,foot,id:e.id,n:t.name||'',w};
+      if(nice.size&&nice.has(cell((a.lat+b.lat)/2,(a.lon+b.lon)/2))){o.nice=1;o.w*=.4}
       if(opt.nogo.some(q=>dist(q,A)<80||dist(q,[b.lat,b.lon])<80)){if(unp)continue;o.w*=10;o.ng=1}
       if(!rev)add(ka,kb,o);if(!ow)add(kb,ka,o)}}
   // grootste samenhangende net
@@ -58,9 +62,9 @@ function plan(els,opt,progress,ms){
     .filter((k,i,a)=>k!=S&&k!=T&&a.indexOf(k)==i&&dist(A,G.pos.get(k))+dist(B,G.pos.get(k))<max*.9);
   const make=vs=>{const used=new Set(),pts=[S,...vs,T];let p=[],crow=0;for(let i=1;i<pts.length;i++)crow+=dist(G.pos.get(pts[i-1]),G.pos.get(pts[i]));if(crow>max)return null;
     for(let i=1;i<pts.length;i++){if(pts[i]==pts[i-1])continue;const q=path(G,pts[i-1],pts[i],used);if(!q)return null;q.forEach(e=>used.add(e[2].id));p=p.concat(q)}
-    p=despur(p);if(!p.length)return null;let d=0,u=0,f=0,rep=0,ng=0;const seen=new Set();for(const [a,b,o] of p){d+=o.d;if(o.unp)u+=o.d;if(o.foot)f+=o.d;if(o.ng)ng+=o.d;const id=a<b?a+b:b+a;if(seen.has(id))rep+=o.d;seen.add(id)}
+    p=despur(p);if(!p.length)return null;let d=0,u=0,f=0,nc=0,rep=0,ng=0;const seen=new Set();for(const [a,b,o] of p){d+=o.d;if(o.unp)u+=o.d;if(o.foot)f+=o.d;if(o.nice)nc+=o.d;if(o.ng)ng+=o.d;const id=a<b?a+b:b+a;if(seen.has(id))rep+=o.d;seen.add(id)}
     const tops=opt.top.filter(q=>p.some(e=>dist(q,G.pos.get(e[1]))<60)).length;
-    const sc=u-.28*(d-u)-3*rep-20*ng+1500*tops-Math.max(0,d-max*1.05)*4-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
+    const sc=u-.28*(d-u)-3*rep-20*ng+.8*Math.min(nc,6000)+1500*tops-Math.max(0,d-max*1.05)*4-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
   let best=[];const keep=m=>{if(m&&!best.some(b=>Math.abs(b.sc-m.sc)<1e-6)){best.push(m);best.sort((a,b)=>b.sc-a.sc);best.length>10&&best.pop()}};
   if(!loop)keep(make([]));const t0=Date.now(),pick=a=>a[Math.random()*a.length|0];let n=0,tick=0;
   while(cand.length&&Date.now()-t0<ms){let vs;n++;

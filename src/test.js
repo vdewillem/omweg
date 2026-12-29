@@ -19,3 +19,8 @@ assert(f([...base,pad],{foot:true})>2);assert.equal(f([...base,pad],{foot:false}
 assert.equal(f([...base,pad],{foot:true,nogo:[[50.85,4.615]]}),0);
 for(const t of[{leisure:'park'},{leisure:'nature_reserve'},{amenity:'school'}])assert.equal(f([...base,pad,L(3,t,[50.849,4.61],[50.849,4.62],[50.851,4.62],[50.851,4.61],[50.849,4.61])],{foot:true}),0,JSON.stringify(t));
 console.log('voetwegen ok');
+
+// leuke stukken trekken de route aan, aan beide kanten getest
+for(const la of[50.8472,50.8528]){const M=[la,4.615],um=[L(1,{highway:'unclassified'},A,[50.8528,4.615],B),L(2,{highway:'unclassified'},A,[50.8472,4.615],B)],lijn=Array.from({length:21},(_,j)=>[A[0]+(M[0]-A[0])*j/20,A[1]+(M[1]-A[1])*j/20]);
+  assert(plan(um,{...q,nice:[lijn]},()=>{},50)[0].pts.some(p=>Math.abs(p[0]-la)<1e-6),'leuk stuk '+la)}
+console.log('leuke stukken ok');

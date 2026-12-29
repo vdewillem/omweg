@@ -2,12 +2,12 @@
 const LOG='vdewillem/omweg-logboek',SY=['spot','track','stretch'],gV=L.layerGroup().addTo(map);
 let view='home',back=home,syT,busy=false,again=false,syMsg='';
 const okId=s=>typeof s=='string'&&/^[\w.-]{2,60}$/.test(s),num=Number.isFinite,okP=p=>Array.isArray(p)&&num(p[0])&&num(p[1]);
-const valid=o=>o&&okId(o.id)&&SY.includes(o.kind)&&(o.kind=='spot'?!!K[o.k]&&okP(o.p)&&(!o.img||/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.img)):Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP));
+const valid=o=>o&&okId(o.id)&&SY.includes(o.kind)&&(o.kind=='spot'?!!K[o.k]&&okP(o.p)&&(!o.pts||Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP))&&(!o.img||/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.img)):Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP));
 const len=p=>{let d=0;for(let i=1;i<p.length;i++)d+=dist(p[i-1],p[i]);return d/1000};
 const tracks=()=>Object.values(all).filter(x=>x.kind=='track'&&x.id!=ride?.id&&x.pts.length>1).sort((a,b)=>b.pts[0][2]-a.pts[0][2]);
 const day=t=>num(t)?new Date(t).toLocaleString('nl-BE',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Rit',dur=m=>m<60?Math.round(m)+' min':(m/60|0)+' u '+String(Math.round(m%60)).padStart(2,'0');
 // spots die tijdens deze rit gezet zijn
-const during=t=>{const a=t.pts[0][2],b=t.pts.at(-1)[2];return spots().filter(s=>s.t>=a-6e4&&s.t<=b+3e5&&t.pts.some(p=>dist(p,s.p)<150))};
+const during=t=>{const a=t.pts[0][2],b=t.pts.at(-1)[2];return spots().filter(s=>!s.man&&s.t>=a-6e4&&s.t<=b+3e5&&t.pts.some(p=>dist(p,s.p)<150))};
 function stats(t){const p=t.pts;let mv=0;for(let i=1;i<p.length;i++){const s=(p[i][2]-p[i-1][2])/1000;if(s>0&&dist(p[i-1],p[i])/s>1)mv+=s}return{km:len(p),min:(p.at(-1)[2]-p[0][2])/6e4,mv:mv/60}}
 function logbook(){view='log';back=home;gV.clearLayers();gR.clearLayers();ways=[];const T=tracks(),c=all.sync;
  $('#sheet').innerHTML=`<h2>Logboek</h2>${T.length?T.map(t=>{const s=stats(t),n=during(t).length;return`<button class="card tr" data-id="${t.id}"><b>${esc(day(t.pts[0][2]))}</b><br>${s.km.toFixed(1)} km, ${dur(s.min)}${n?', '+n+(n==1?' spot':' spots'):''}</button>`}).join(''):'<p id="und">Nog geen ritten op dit toestel.</p>'}
