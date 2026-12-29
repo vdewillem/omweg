@@ -793,7 +793,10 @@ function parse(t){const l=' '+t.toLowerCase()+' ',o={mode,mud:false,f:2.3,loop:f
   return o}
 async function getJSON(u,o,ms=70000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{...o,signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function find(q){const r=await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be,nl,fr,de,lu&q='+encodeURIComponent(q),{},15000);if(!r[0])throw Error('Ik vind “'+q+'” niet. Duid de plek aan op de kaart.');return[[+r[0].lat,+r[0].lon],r[0].display_name.split(',').slice(0,2).join(',')]}
-const gps=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),()=>no(Error('Geen gps. Geef locatie vrij of duid je start aan.')),{enableHighAccuracy:true,timeout:15000}):no(Error('Dit toestel geeft geen locatie.')));
+const gpsErr=e=>e.code==1?'Locatie is geblokkeerd. Zet ze aan voor deze site én voor je browser.':e.code==2?'Je toestel vindt geen locatie. Staat Locatie aan in de instellingen van je telefoon?':'Nog geen gps-signaal. Ga even buiten staan, dit kan enkele minuten duren.';
+const once=o=>new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),no,o));
+// eerst nauwkeurig, dan ruwer via wifi/netwerk
+const gps=async()=>{if(!navigator.geolocation)throw Error('Dit toestel geeft geen locatie.');try{return await once({enableHighAccuracy:true,timeout:20000,maximumAge:60000})}catch(e){if(e.code==1)throw Error(gpsErr(e));try{return await once({enableHighAccuracy:false,timeout:15000,maximumAge:300000})}catch(x){throw Error(gpsErr(x)+' Of duid je start aan op de kaart.')}}};
 let cache=null;
 async function osmData(b){if(cache&&b[0]>=cache.b[0]&&b[1]>=cache.b[1]&&b[2]<=cache.b[2]&&b[3]<=cache.b[3])return cache.e;const B=b.map(x=>x.toFixed(4)).join();
   const q=`[out:json][timeout:60];(way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street|service|track|road|primary_link|secondary_link|tertiary_link)$"](${B});node["barrier"](${B});way["leisure"="nature_reserve"](${B});way["boundary"="protected_area"](${B}););out tags geom;(relation["leisure"="nature_reserve"](${B});relation["boundary"="protected_area"](${B}););out geom;`;
@@ -837,7 +840,10 @@ function start(){const w=ways[sel];const cum=[0];for(let i=1;i<w.pts.length;i++)
  locate();if(pos)onPos(pos)}
 function endStretch(){const p=ride.trk.slice(ride.str).map(q=>[q[0],q[1]]);ride.str=null;$('#sr').textContent='🟡 Leuk stuk: start';$('#sr').classList.remove('on');if(p.length<2)return say('Te kort om te bewaren.');const s={id:'l'+Date.now(),kind:'stretch',pts:p};all[s.id]=s;put(s);drawSpots();say('Leuk stuk bewaard.')}
 map.on('dragstart',()=>{if(ride)ride.follow=false});
-function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),()=>{const o=$('#off');if(o)o.textContent='Geen gps'},{enableHighAccuracy:true,maximumAge:1000})}
+let locT;
+function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),e=>{const o=$('#off');if(o)o.textContent=e.code==1?'Locatie geblokkeerd':'Zoekt gps…';if(ride&&e.code!=3)say(gpsErr(e),9000);
+ // na een fout opnieuw proberen, zodat herstarten niet nodig is
+ navigator.geolocation.clearWatch(watch);watch=null;clearTimeout(locT);locT=setTimeout(locate,5000)},{enableHighAccuracy:true,maximumAge:1000,timeout:60000})}
 function proj(p,a,b){const k=Math.cos(p[0]*Math.PI/180),X=(b[1]-a[1])*k,Y=b[0]-a[0],l=X*X+Y*Y;const t=l?Math.max(0,Math.min(1,((p[1]-a[1])*k*X+(p[0]-a[0])*Y)/l)):0;return[dist(p,[a[0]+t*Y,a[1]+t*(b[1]-a[1])]),t]}
 function onPos(p,acc=5){pos=p;if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[22,22]}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
  const R=ride,l=R.trk.at(-1);if(acc<40&&(!l||dist(l,p)>8)){R.trk.push([p[0],p[1],Date.now()]);L.polyline(R.trk.slice(-2).map(q=>[q[0],q[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(R.trk.length%20==0)put({id:R.id,kind:'track',pts:R.trk})}
