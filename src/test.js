@@ -8,3 +8,14 @@ els.push({type:'way',id:9999,tags:{leisure:'nature_reserve'},geometry:R});els.pu
 const o={from:[50.851,4.601],to:[50.93,4.735],km:30,mode:'stout',mud:false,nogo:[[la(8),lo(3)]],top:[[la(15),lo(5)]]};
 for(const q of[o,{...o,to:o.from,km:25},{...o,mode:'braaf',km:18}]){const r=plan(els,q,()=>{},2500);
 for(const m of r){let bad=0,d=0;m.pts.forEach((p,i)=>{if(i)d+=dist(m.pts[i-1],p);if(p[2]&&p[0]>50.8801&&p[0]<50.8999&&p[1]>4.6601&&p[1]<4.6899)bad++;if(dist(p,[la(4),lo(4)])<5)bad+=100;if(dist(p,[la(8),lo(3)])<5)bad+=1000});console.log(m.km.toFixed(1),(d/1e3).toFixed(1),m.off.toFixed(1),'top',m.tops,'fout',bad)}}
+
+// voetwegen: enkel met opt.foot, nooit in park/reservaat of met verbod
+const assert=require('assert'),{footOk}=require('./engine.js');
+for(const [x,w] of[[{highway:'path'},1],[{highway:'footway'},0],[{highway:'footway',surface:'dirt'},1],[{highway:'path',motor_vehicle:'no'},0],[{highway:'path',vehicle:'no'},0],[{highway:'path',access:'private'},0],[{highway:'path',foot:'designated'},0],[{highway:'path',surface:'asphalt'},0],[{highway:'path',traffic_sign:'BE:C3'},0],[{highway:'steps'},0],[{highway:'cycleway'},0],[{highway:'path','mtb:scale':'5'},0]])assert.equal(!!footOk(x),!!w,JSON.stringify(x));
+const L=(id,tags,...g)=>({type:'way',id,tags,geometry:g.map(q=>({lat:q[0],lon:q[1]}))}),A=[50.85,4.6],B=[50.85,4.63];
+const base=[L(1,{highway:'unclassified'},A,[50.86,4.615],B)],pad=L(2,{highway:'path'},A,[50.85,4.615],B),q={from:A,to:B,km:6,mode:'stout',mud:false,nogo:[],top:[]};
+const f=(e,o)=>plan(e,{...q,...o},()=>{},50)[0].foot;
+assert(f([...base,pad],{foot:true})>2);assert.equal(f([...base,pad],{foot:false}),0);
+assert.equal(f([...base,pad],{foot:true,nogo:[[50.85,4.615]]}),0);
+for(const t of[{leisure:'park'},{leisure:'nature_reserve'},{amenity:'school'}])assert.equal(f([...base,pad,L(3,t,[50.849,4.61],[50.849,4.62],[50.851,4.62],[50.851,4.61],[50.849,4.61])],{foot:true}),0,JSON.stringify(t));
+console.log('voetwegen ok');
