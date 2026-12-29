@@ -682,7 +682,8 @@ textarea,input[type=text]{width:100%;background:#151b19;border:1px solid var(--l
 #big{display:flex;gap:18px;align-items:baseline}#big b{font-size:34px;font-variant-numeric:tabular-nums}#big span{color:var(--mu);font-size:15px}#off{font-weight:700;margin-left:auto;text-align:right}
 .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.g button{min-height:76px;padding:4px;font-size:15px}.g i{display:block;font-style:normal;font-size:26px}
 progress{width:100%;height:10px;accent-color:var(--ac)}.hid{display:none!important}.sp{font-size:24px;line-height:32px;text-align:center;background:var(--bg);border-radius:50%;border:2px solid #fff}
-.me{width:22px;height:22px;border-radius:50%;background:#1677ff;border:4px solid #fff;box-shadow:0 0 0 2px #0006}img.f{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px}
+.me i{position:absolute;left:11px;top:11px;width:22px;height:22px;border-radius:50%;background:#1677ff;border:4px solid #fff;box-shadow:0 0 0 2px #0006}
+.me svg{display:none;width:44px;height:44px;overflow:visible;transform:rotate(var(--hd,0deg));transition:transform .45s ease-out}.me.dir svg{display:block}.me.dir i{display:none}img.f{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px}
 @media(orientation:landscape) and (max-height:600px){#app{flex-direction:row}#sheet{width:46%;max-height:none;border-top:0;border-left:1px solid var(--ln)}}
 </style></head><body><div id="app"><div id="mw"><div id="map"></div><div id="cov"></div><button id="zi" class="mb" aria-label="Inzoomen"><svg viewBox="0 0 24 24" width="36" height="36" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button><button id="zo" class="mb" aria-label="Uitzoomen"><svg viewBox="0 0 24 24" width="36" height="36" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button id="me" class="mb" aria-label="Centreer op mijn positie"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div><div id="sheet"></div></div><div id="msg" role="status"></div>
 <input id="cam" type="file" accept="image/*" class="hid"><input id="gpx" type="file" accept=".gpx,.xml,application/gpx+xml" class="hid">
@@ -838,7 +839,10 @@ function choice(){$('#sheet').innerHTML='<h2>Kies je lijn</h2>'+ways.map((w,i)=>
  document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{sel=+c.dataset.i;choice();map.invalidateSize({animate:false});drawRoute(true)});$('#bk').onclick=home;$('#st').onclick=()=>start()}
 let lock;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};document.addEventListener('visibilitychange',()=>{if(ride&&!document.hidden)wake()});
 // Rijstand: kaart is groter dan het venster zodat draaien geen lege hoeken geeft; jij staat onderaan zodat je vooruit kijkt
-let rot=0,head=null;const EYE=.68;
+let rot=0,head=null,hd_=0;
+// pijl toont je rijrichting; een bol zolang die nog niet gekend is
+function arrow(){const e=me&&me.getElement();if(!e)return;e.classList.toggle('dir',!!ride&&head!=null);if(head!=null){hd_+=((head-hd_)%360+540)%360-180;e.style.setProperty('--hd',hd_.toFixed(1)+'deg')}}
+const EYE=.68;
 function layout(){const m=$('#map'),W=$('#mw').clientWidth,H=$('#mw').clientHeight;if(!ride){m.classList.remove('ride');m.style.cssText='';map.invalidateSize({animate:false});return}
  const d=Math.ceil(2*Math.hypot(W/2,H*EYE));m.classList.add('ride');Object.assign(m.style,{width:d+'px',height:d+'px',left:(W-d)/2+'px',top:H*EYE-d/2+'px'});map.invalidateSize({animate:false,pan:false});if(ride.follow&&pos)map.stop().setView(pos,map.getZoom(),{animate:false})}
 new ResizeObserver(layout).observe($('#mw'));
@@ -851,12 +855,12 @@ $('#cov').onpointerup=$('#cov').onpointercancel=()=>{if(grab&&grab[2]){$('#cov')
 const saveRide=()=>{if(!ride)return;put({id:'ride',kind:'ride',rid:ride.id,w:ride.w,at:ride.at,str:ride.str,t:Date.now()});if(ride.trk.length>1)put({id:ride.id,kind:'track',pts:ride.trk})};
 addEventListener('pagehide',saveRide);
 function resume(q){const t=all[q.rid];ways=[q.w];sel=0;start({id:q.rid,at:q.at,str:q.str,trk:t?t.pts:[]});const p=ride.trk;if(p.length>1)L.polyline(p.map(x=>[x[0],x[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(p.length&&!pos)map.setView([p.at(-1)[0],p.at(-1)[1]],16,{animate:false});say('Je rit gaat verder.')}
-function start(old){const w=ways[sel];const cum=[0];for(let i=1;i<w.pts.length;i++)cum.push(cum[i-1]+dist(w.pts[i-1],w.pts[i]));$('#me').classList.remove('off');ride={id:'t'+Date.now(),w,cum,at:0,trk:[],follow:true,str:null,...(old&&old.id?old:{})};head=null;layout();map.setZoom(16,{animate:false});saveRide();wake();drawRoute();gT.clearLayers();
+function start(old){const w=ways[sel];const cum=[0];for(let i=1;i<w.pts.length;i++)cum.push(cum[i-1]+dist(w.pts[i-1],w.pts[i]));$('#me').classList.remove('off');ride={id:'t'+Date.now(),w,cum,at:0,trk:[],follow:true,str:null,...(old&&old.id?old:{})};head=null;arrow();layout();map.setZoom(16,{animate:false});saveRide();wake();drawRoute();gT.clearLayers();
  $('#sheet').innerHTML=`<div id="big"><div><b id="km">–</b> <span>km te gaan</span></div><div id="off">Wachten op gps</div></div><div class="g">${Object.entries(K).filter(x=>x[0]!='pt').map(([k,v])=>`<button data-k="${k}"><i>${v[0]}</i>${v[1]}</button>`).join('')}</div><div class="r"><button id="sr">🟡 Leuk stuk: start</button><button id="ph">📷 Foto</button></div><div class="r"><button id="en">Stop rit</button></div>`;
  document.querySelectorAll('.g button').forEach(b=>b.onclick=()=>addSpot(b.dataset.k));
  $('#ph').onclick=()=>{const id=addSpot('top');if(id){camFor=id;$('#cam').click()}};
  $('#sr').onclick=()=>{if(!pos)return say('Nog geen gps.');if(ride.str==null){ride.str=ride.trk.length?ride.trk.length-1:0;$('#sr').textContent='🟡 Leuk stuk: stop';$('#sr').classList.add('on');saveRide()}else endStretch()};
- $('#en').onclick=()=>{if(ride.str!=null)endStretch();if(ride.trk.length>1){all[ride.id]={id:ride.id,kind:'track',pts:ride.trk};put(all[ride.id])}lock&&lock.release().catch(()=>{});ride=null;delete all.ride;del('ride');turn(null);layout();home();say('Rit bewaard op dit toestel.')};
+ $('#en').onclick=()=>{if(ride.str!=null)endStretch();if(ride.trk.length>1){all[ride.id]={id:ride.id,kind:'track',pts:ride.trk};put(all[ride.id])}lock&&lock.release().catch(()=>{});ride=null;delete all.ride;del('ride');turn(null);head=null;arrow();layout();home();say('Rit bewaard op dit toestel.')};
  if(ride.str!=null){$('#sr').textContent='🟡 Leuk stuk: stop';$('#sr').classList.add('on')}
  locate();if(pos)onPos(pos)}
 function endStretch(){const p=ride.trk.slice(ride.str).map(q=>[q[0],q[1]]);ride.str=null;$('#sr').textContent='🟡 Leuk stuk: start';$('#sr').classList.remove('on');saveRide();if(p.length<2)return say('Te kort om te bewaren.');const s={id:'l'+Date.now(),kind:'stretch',pts:p};all[s.id]=s;put(s);drawSpots();say('Leuk stuk bewaard.')}
@@ -867,10 +871,10 @@ function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.
  // na een fout opnieuw proberen, zodat herstarten niet nodig is
  navigator.geolocation.clearWatch(watch);watch=null;clearTimeout(locT);locT=setTimeout(locate,5000)},{enableHighAccuracy:true,maximumAge:1000,timeout:60000})}
 function proj(p,a,b){const k=Math.cos(p[0]*Math.PI/180),X=(b[1]-a[1])*k,Y=b[0]-a[0],l=X*X+Y*Y;const t=l?Math.max(0,Math.min(1,((p[1]-a[1])*k*X+(p[0]-a[0])*Y)/l)):0;return[dist(p,[a[0]+t*Y,a[1]+t*(b[1]-a[1])]),t]}
-function onPos(p,acc=5,hd=null){pos=p;fixT=Date.now();if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[22,22]}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
+function onPos(p,acc=5,hd=null){pos=p;fixT=Date.now();if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[44,44],html:'<i></i><svg viewBox="0 0 44 44"><path d="M22 2 38 39 22 31 6 39Z" fill="#1677ff" stroke="#0008" stroke-width="8" stroke-linejoin="round"/><path d="M22 2 38 39 22 31 6 39Z" fill="#1677ff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>'}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
  const R=ride,l=R.trk.at(-1);
  // rijrichting van de gps, anders uit de laatste meters; stilstaand blijft de kaart staan
- let h=Number.isFinite(hd)?hd:null;if(h==null&&acc<25&&l&&dist(l,p)>8)h=bear(l,p);if(h!=null)head=head==null?h:(head+(((h-head)%360+540)%360-180)*.6+360)%360;if(R.follow&&head!=null&&!grab?.[2])turn(head);if(acc<40&&(!l||dist(l,p)>8)){R.trk.push([p[0],p[1],Date.now()]);L.polyline(R.trk.slice(-2).map(q=>[q[0],q[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(R.trk.length%5==0)saveRide()}
+ let h=Number.isFinite(hd)?hd:null;if(h==null&&acc<25&&l&&dist(l,p)>8)h=bear(l,p);if(h!=null)head=head==null?h:(head+(((h-head)%360+540)%360-180)*.6+360)%360;arrow();if(R.follow&&head!=null&&!grab?.[2])turn(head);if(acc<40&&(!l||dist(l,p)>8)){R.trk.push([p[0],p[1],Date.now()]);L.polyline(R.trk.slice(-2).map(q=>[q[0],q[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(R.trk.length%5==0)saveRide()}
  // eerst dicht bij het vorige punt zoeken, zodat kruisende stukken niet verspringen
  const P=R.w.pts,scan=(lo,hi)=>{let b=[1e9,0];for(let i=Math.max(1,lo);i<Math.min(P.length,hi);i++){const [d,t]=proj(p,P[i-1],P[i]),c=R.cum[i-1]+t*(R.cum[i]-R.cum[i-1]);if(d<b[0])b=[d,c,i]}return b};
  let b=scan(R.at-3,R.at+25);if(b[0]>40){const c=scan(1,P.length);if(c[0]<b[0]-15)b=c}if(b[0]<40)R.at=b[2];
