@@ -859,5 +859,5 @@ function exportGPX(){const x=(t,p,n)=>`<trk><name>${esc(n)}</name><trkseg>${p.ma
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/gpx+xml'}));a.download='omweg.gpx';a.click();say('GPX gemaakt. Foto’s zitten er niet in.')}
 home();open_.then(async()=>{(await tx('readonly',s=>s.getAll())).forEach(x=>all[x.id]=x);drawSpots()}).catch(()=>say('Opslag werkt hier niet. Spots gaan verloren als je sluit.'));
 getJSON('routes/index.json',{},15000).then(l=>{const v=$('#wish');ready=l;if(v&&!ride&&!$('#go').disabled){const f=document.activeElement==v;home();if(f)$('#wish').focus()}}).catch(()=>{});
-if(isSecureContext){locate();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(isSecureContext){locate();if('serviceWorker' in navigator){const had=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!ride&&!ways.length&&!last)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}}
 </script></body></html>
