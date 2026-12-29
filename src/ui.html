@@ -105,12 +105,12 @@ function start(){const w=ways[sel];const cum=[0];for(let i=1;i<w.pts.length;i++)
 function endStretch(){const p=ride.trk.slice(ride.str).map(q=>[q[0],q[1]]);ride.str=null;$('#sr').textContent='🟡 Leuk stuk: start';$('#sr').classList.remove('on');if(p.length<2)return say('Te kort om te bewaren.');const s={id:'l'+Date.now(),kind:'stretch',pts:p};all[s.id]=s;put(s);drawSpots();say('Leuk stuk bewaard.')}
 map.on('dragstart',()=>{$('#me').classList.add('off');if(ride)ride.follow=false});
 $('#me').onclick=async()=>{if(ride)ride.follow=true;$('#me').classList.remove('off');if(!pos){say('Je locatie zoeken…',0);try{onPos(await gps());$('#msg').style.display='none';locate()}catch(e){return say(e.message,7000)}}map.setView(pos,Math.max(16,map.getZoom()))};
-let locT;
-function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),e=>{const o=$('#off');if(o)o.textContent=e.code==1?'Locatie geblokkeerd':'Zoekt gps…';if(ride&&e.code!=3)say(gpsErr(e),9000);
+let locT,fixT=0;
+function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),e=>{if(e.code!=1&&Date.now()-fixT<20000)return;const o=$('#off');if(o){o.textContent=e.code==1?'Locatie geblokkeerd':'Zoekt gps…';o.style.color='var(--ac)'}if(ride&&e.code!=3)say(gpsErr(e),9000);
  // na een fout opnieuw proberen, zodat herstarten niet nodig is
  navigator.geolocation.clearWatch(watch);watch=null;clearTimeout(locT);locT=setTimeout(locate,5000)},{enableHighAccuracy:true,maximumAge:1000,timeout:60000})}
 function proj(p,a,b){const k=Math.cos(p[0]*Math.PI/180),X=(b[1]-a[1])*k,Y=b[0]-a[0],l=X*X+Y*Y;const t=l?Math.max(0,Math.min(1,((p[1]-a[1])*k*X+(p[0]-a[0])*Y)/l)):0;return[dist(p,[a[0]+t*Y,a[1]+t*(b[1]-a[1])]),t]}
-function onPos(p,acc=5){pos=p;if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[22,22]}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
+function onPos(p,acc=5){pos=p;fixT=Date.now();if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[22,22]}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
  const R=ride,l=R.trk.at(-1);if(acc<40&&(!l||dist(l,p)>8)){R.trk.push([p[0],p[1],Date.now()]);L.polyline(R.trk.slice(-2).map(q=>[q[0],q[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(R.trk.length%20==0)put({id:R.id,kind:'track',pts:R.trk})}
  // eerst dicht bij het vorige punt zoeken, zodat kruisende stukken niet verspringen
  const P=R.w.pts,scan=(lo,hi)=>{let b=[1e9,0];for(let i=Math.max(1,lo);i<Math.min(P.length,hi);i++){const [d,t]=proj(p,P[i-1],P[i]),c=R.cum[i-1]+t*(R.cum[i]-R.cum[i-1]);if(d<b[0])b=[d,c,i]}return b};
