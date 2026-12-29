@@ -780,7 +780,7 @@ const ico=c=>L.divIcon({className:'sp',html:c,iconSize:[36,36]});
 function drawSpots(){gS.clearLayers();for(const s of spots())L.marker(s.p,{icon:ico(K[s.k][0])}).addTo(gS).on('click',()=>spotView(s.id));for(const s of Object.values(all))if(s.kind=='stretch')L.polyline(s.pts,{color:'#ffd400',weight:9,opacity:.75}).addTo(gS)}
 function drawRoute(fit){gR.clearLayers();ways.forEach((w,i)=>{if(i!=sel&&ride)return;let seg=[w.pts[0]];const fl=u=>{if(seg.length>1)L.polyline(seg.map(p=>[p[0],p[1]]),{color:i!=sel?'#666':u?'#ff6a13':'#1f3a5f',weight:i!=sel?4:7,opacity:i!=sel?.6:.95}).addTo(gR)};
   for(let j=1;j<w.pts.length;j++){if(j>1&&w.pts[j][2]!=w.pts[j-1][2]){fl(w.pts[j-1][2]);seg=[w.pts[j-1]]}seg.push(w.pts[j])}fl(w.pts.at(-1)[2])});
-  if(fit&&ways[sel])map.fitBounds(ways[sel].pts.map(p=>[p[0],p[1]]),{padding:[24,24]})}
+  if(fit&&ways[sel])map.fitBounds(ways[sel].pts.map(p=>[p[0],p[1]]),{padding:[24,24],animate:false})}
 function drawPts(){gP.clearLayers();if(from)L.marker(from,{icon:ico('🏁')}).addTo(gP);if(to)L.marker(to,{icon:ico('📍')}).addTo(gP)}
 // goesting begrijpen: vaste woorden, geen AI
 function parse(t){const l=' '+t.toLowerCase()+' ',o={mode,mud:false,f:2.3,loop:false,place:null,ll:null,got:[]};
@@ -853,7 +853,7 @@ function onPos(p,acc=5){pos=p;if(!me)me=L.marker(p,{icon:L.divIcon({className:'m
  const P=R.w.pts,scan=(lo,hi)=>{let b=[1e9,0];for(let i=Math.max(1,lo);i<Math.min(P.length,hi);i++){const [d,t]=proj(p,P[i-1],P[i]),c=R.cum[i-1]+t*(R.cum[i]-R.cum[i-1]);if(d<b[0])b=[d,c,i]}return b};
  let b=scan(R.at-3,R.at+25);if(b[0]>40){const c=scan(1,P.length);if(c[0]<b[0]-15)b=c}if(b[0]<40)R.at=b[2];
  $('#km').textContent=((R.cum.at(-1)-b[1])/1000).toFixed(1);const o=$('#off');o.textContent=b[0]<40?'Op de lijn':'Lijn op '+(b[0]>999?(b[0]/1000).toFixed(1)+' km':Math.round(b[0])+' m');o.style.color=b[0]<40?'var(--ok)':'var(--ac)';
- if(R.follow)map.setView(p,Math.max(15,map.getZoom()),{animate:false})}
+ if(R.follow)map.stop().setView(p,Math.max(15,map.getZoom()),{animate:false})}
 function addSpot(k){if(!pos){say('Nog geen gps.');return}const s={id:'s'+Date.now(),kind:'spot',k,p:pos.slice(),note:'',t:Date.now()};all[s.id]=s;put(s);drawSpots();say(K[k][0]+' '+K[k][1]+' bewaard');return s.id}
 let camFor;$('#cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';const s=all[camFor];if(!f||!s)return;try{const i=await createImageBitmap(f),q=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*q;c.height=i.height*q;c.getContext('2d').drawImage(i,0,0,c.width,c.height);s.img=c.toDataURL('image/jpeg',.8);await put(s);say('Foto bewaard.');if(!ride)spotView(s.id)}catch(x){say('Deze foto kan ik niet lezen.')}};
 function spotView(id){if(ride)return;const s=all[id];$('#sheet').innerHTML=`<h2>${K[s.k][0]} ${K[s.k][1]}</h2><input type="text" id="nt" aria-label="Notitie" placeholder="Notitie" value="${esc(s.note)}">${s.img?`<img class="f" alt="Foto van deze spot" src="${s.img}">`:''}<div class="r"><button id="fo">📷 ${s.img?'Andere foto':'Foto'}</button><button id="hi">Hierheen</button></div><div class="r"><button id="dl">Verwijderen</button><button class="p" id="ok">Klaar</button></div>`;
