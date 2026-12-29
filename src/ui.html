@@ -1,0 +1,120 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Omweg</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1c2321">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>/*LEAFLETCSS*/</style>
+<style>
+:root{--bg:#1c2321;--pan:#262f2c;--ln:#3d4a45;--tx:#f3f1e8;--mu:#aab5ae;--ac:#ff6a13;--ok:#7ed08a}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--tx);font:17px/1.4 system-ui,sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column}#map{flex:1;min-height:0;background:#ccd0c4}
+button,input,textarea,select{font:inherit;color:inherit}button{min-height:48px;border:1px solid var(--ln);border-radius:10px;background:var(--pan);padding:8px 14px;font-weight:600;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#1a0d04}button:disabled{opacity:.45}button.on{background:var(--tx);color:var(--bg)}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+#sheet{max-height:62dvh;overflow:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--ln)}
+textarea,input[type=text]{width:100%;background:#151b19;border:1px solid var(--ln);border-radius:10px;padding:12px}textarea{height:78px;resize:none}
+.r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.r>button{flex:1}label.t{display:block;color:var(--mu);font-size:15px;margin-top:12px}
+#und{color:var(--mu);font-size:15px;margin:8px 0 0}h2{font-size:20px;margin:0 0 6px}.card{border:1px solid var(--ln);border-radius:10px;padding:12px;margin-top:10px;width:100%;text-align:left;font-weight:400;display:block}.card b{font-size:18px}.card.on{border:2px solid var(--ac);background:var(--pan);color:var(--tx)}
+#msg{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));z-index:2000;background:var(--tx);color:var(--bg);border-radius:10px;padding:12px 14px;font-weight:600;display:none}
+#big{display:flex;gap:18px;align-items:baseline}#big b{font-size:34px;font-variant-numeric:tabular-nums}#big span{color:var(--mu);font-size:15px}#off{font-weight:700;margin-left:auto;text-align:right}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.g button{min-height:76px;padding:4px;font-size:15px}.g i{display:block;font-style:normal;font-size:26px}
+progress{width:100%;height:10px;accent-color:var(--ac)}.hid{display:none!important}.sp{font-size:24px;line-height:32px;text-align:center;background:var(--bg);border-radius:50%;border:2px solid #fff}
+.me{width:22px;height:22px;border-radius:50%;background:#1677ff;border:4px solid #fff;box-shadow:0 0 0 2px #0006}img.f{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px}
+@media(orientation:landscape) and (max-height:600px){#app{flex-direction:row}#sheet{width:46%;max-height:none;border-top:0;border-left:1px solid var(--ln)}}
+</style></head><body><div id="app"><div id="map"></div><div id="sheet"></div></div><div id="msg" role="status"></div>
+<input id="cam" type="file" accept="image/*" class="hid"><input id="gpx" type="file" accept=".gpx,.xml,application/gpx+xml" class="hid">
+<script>/*LEAFLETJS*/</script><script id="eng">/*ENGINE*/</script>
+<script>
+const $=q=>document.querySelector(q),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const K={top:['🤩','Top'],play:['🤠','Spelen'],mud:['💩','Modder'],no:['⛔','Niet doen'],pt:['📌','Punt']};
+let msgT;const say=(t,ms=4500)=>{$('#msg').textContent=t;$('#msg').style.display='block';clearTimeout(msgT);if(ms)msgT=setTimeout(()=>$('#msg').style.display='none',ms)};
+// opslag, enkel op dit toestel
+let db;const open_=new Promise((ok,no)=>{const r=indexedDB.open("omweg",1);r.onupgradeneeded=()=>r.result.createObjectStore('d',{keyPath:'id'});r.onsuccess=()=>{db=r.result;ok()};r.onerror=()=>no(r.error)});
+const tx=(m,f)=>new Promise((ok,no)=>{const t=db.transaction('d',m),q=f(t.objectStore('d'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)});
+const put=o=>tx('readwrite',s=>s.put(o)).catch(()=>say('Bewaren lukte niet: opslag vol of geblokkeerd.')),del=id=>tx('readwrite',s=>s.delete(id));
+let all={},from=null,to=null,toName='',ways=[],sel=0,pos=null,ride=null,pick=null,mode='stout',last=null,watch=null;
+const spots=()=>Object.values(all).filter(x=>x.kind=='spot');
+const map=L.map('map',{zoomControl:false}).setView([50.9,4.7],11);L.control.zoom({position:'topright'}).addTo(map);
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap, OpenStreetMap'});
+const foto=L.tileLayer.wms('https://geo.api.vlaanderen.be/OMWRGBMRVL/wms',{layers:'Ortho',maxZoom:20,attribution:'© Digitaal Vlaanderen'});
+L.control.layers({Kaart:osm,Reliëf:topo,'Luchtfoto Vlaanderen':foto},null,{position:'topright'}).addTo(map);
+const gR=L.layerGroup().addTo(map),gS=L.layerGroup().addTo(map),gP=L.layerGroup().addTo(map),gT=L.layerGroup().addTo(map);let me;new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($('#map'));
+const ico=c=>L.divIcon({className:'sp',html:c,iconSize:[36,36]});
+function drawSpots(){gS.clearLayers();for(const s of spots())L.marker(s.p,{icon:ico(K[s.k][0])}).addTo(gS).on('click',()=>spotView(s.id));for(const s of Object.values(all))if(s.kind=='stretch')L.polyline(s.pts,{color:'#ffd400',weight:9,opacity:.75}).addTo(gS)}
+function drawRoute(fit){gR.clearLayers();ways.forEach((w,i)=>{if(i!=sel&&ride)return;let seg=[w.pts[0]];const fl=u=>{if(seg.length>1)L.polyline(seg.map(p=>[p[0],p[1]]),{color:i!=sel?'#666':u?'#ff6a13':'#1f3a5f',weight:i!=sel?4:7,opacity:i!=sel?.6:.95}).addTo(gR)};
+  for(let j=1;j<w.pts.length;j++){if(j>1&&w.pts[j][2]!=w.pts[j-1][2]){fl(w.pts[j-1][2]);seg=[w.pts[j-1]]}seg.push(w.pts[j])}fl(w.pts.at(-1)[2])});
+  if(fit&&ways[sel])map.fitBounds(ways[sel].pts.map(p=>[p[0],p[1]]),{padding:[24,24]})}
+function drawPts(){gP.clearLayers();if(from)L.marker(from,{icon:ico('🏁')}).addTo(gP);if(to)L.marker(to,{icon:ico('📍')}).addTo(gP)}
+// goesting begrijpen: vaste woorden, geen AI
+function parse(t){const l=' '+t.toLowerCase()+' ',o={mode,mud:false,f:2.3,loop:false,place:null,ll:null,got:[]};
+  if(/braaf|rustig|makkelijk|honda|crf/.test(l))o.mode='braaf';if(/stout|ruig|zwaar|technisch|ktm/.test(l))o.mode='stout';o.got.push(o.mode);
+  if(/geen modder|zonder modder|droog/.test(l)){o.mode='braaf';o.got[0]='braaf (geen modder)'}else if(/modder|slijk|vettig/.test(l)){o.mud=true;o.mode='stout';o.got[0]='stout';o.got.push('modder')}
+  if(/\bkort|snel|vlug|direct/.test(l)){o.f=1.6;o.got.push('kort')}else if(/\blang|hele dag|omweg/.test(l)){o.f=3.4;o.got.push('lang')}
+  const k=l.match(/(\d{1,3})\s?km/);if(k){o.km=Math.min(90,Math.max(5,+k[1]));o.got.push('±'+o.km+' km')}
+  if(/lus|rondje|toertje/.test(l)){o.loop=true;o.got.push('lus')}
+  const c=t.match(/(5[01]\.\d{3,})[,\s]+(\d\.\d{3,})/);if(c){o.ll=[+c[1],+c[2]];o.got.push('coördinaten')}
+  else{const m=t.match(/(?:naar|verkennen(?: aan| in)?|aan de|bestemming)\s+(?:de |het |een )?([^,.;\n]+)/i);if(m){o.place=m[1].replace(/\s+(?:maar|met|zonder|via|op een|en dan|liefst)\b.*$/i,'').trim();o.got.push('naar “'+o.place+'”')}}
+  return o}
+async function getJSON(u,o,ms=70000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{...o,signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function find(q){const r=await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=be,nl,fr,de,lu&q='+encodeURIComponent(q),{},15000);if(!r[0])throw Error('Ik vind “'+q+'” niet. Duid de plek aan op de kaart.');return[[+r[0].lat,+r[0].lon],r[0].display_name.split(',').slice(0,2).join(',')]}
+const gps=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok([p.coords.latitude,p.coords.longitude]),()=>no(Error('Geen gps. Geef locatie vrij of duid je start aan.')),{enableHighAccuracy:true,timeout:15000}):no(Error('Dit toestel geeft geen locatie.')));
+let cache=null;
+async function osmData(b){if(cache&&b[0]>=cache.b[0]&&b[1]>=cache.b[1]&&b[2]<=cache.b[2]&&b[3]<=cache.b[3])return cache.e;const B=b.map(x=>x.toFixed(4)).join();
+  const q=`[out:json][timeout:60];(way["highway"~"^(primary|secondary|tertiary|unclassified|residential|living_street|service|track|road|primary_link|secondary_link|tertiary_link)$"](${B});node["barrier"](${B});way["leisure"="nature_reserve"](${B});way["boundary"="protected_area"](${B}););out tags geom;(relation["leisure"="nature_reserve"](${B});relation["boundary"="protected_area"](${B}););out geom;`;
+  for(const u of['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'])try{const j=await getJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(j.remark&&/error/i.test(j.remark))throw Error(j.remark);cache={b,e:j.elements};return j.elements}catch(e){}
+  throw Error('De wegendata laadt niet. Check je internet en probeer opnieuw.')}
+async function go(){const text=$('#wish').value;last=text;const o=parse(text);const btn=$('#go');btn.disabled=true;btn.textContent='Bezig…';
+  try{if(o.ll){to=o.ll;toName='punt'}else if(o.place&&!(to&&toName==o.place)){say('Plek zoeken…',0);const [p]=await find(o.place);to=p;toName=o.place}
+    if(!from){say('Je locatie zoeken…',0);from=pos||await gps()}
+    if(o.loop&&!to)to=from.slice();if(!to)throw Error('Waar wil je naartoe? Typ “naar …” of duid het aan op de kaart.');
+    const lp=dist(from,to)<200,d=dist(from,to)/1000;if(d>35)throw Error('Dat is '+Math.round(d)+' km in vogelvlucht. Deze versie zoekt tot 35 km.');
+    const km=o.km||(lp?({1.6:20,3.4:55}[o.f]||35):Math.max(6,d*o.f));if(km<d*1.15)throw Error('Met '+km+' km geraak je daar niet, het is al '+d.toFixed(0)+' km in vogelvlucht.');
+    const mg=Math.min(9,Math.max(2,(km-d)/(lp?3:2.4)))/111.2,mo=mg/Math.cos(from[0]*Math.PI/180);
+    const b=[Math.min(from[0],to[0])-mg,Math.min(from[1],to[1])-mo,Math.max(from[0],to[0])+mg,Math.max(from[1],to[1])+mo];
+    drawPts();say('Wegen en verboden ophalen…',0);const els=await osmData(b);say('Leukste lijn zoeken…',0);
+    const src=$('#eng').textContent+';onmessage=e=>{try{postMessage({ok:plan(e.data.els,e.data.opt,p=>postMessage({p}),9000)})}catch(x){postMessage({err:x.message})}}';
+    const W=new Worker(URL.createObjectURL(new Blob([src])));
+    ways=await new Promise((ok,no)=>{W.onmessage=e=>{const m=e.data;if(m.ok)ok(m.ok);else if(m.err)no(Error(m.err));else{const g=$('#pg');if(g){g.classList.remove('hid');g.value=m.p}}};W.onerror=()=>no(Error('De routezoeker liep vast.'));
+      W.postMessage({els,opt:{from,to,km,mode:o.mode,mud:o.mud,nogo:spots().filter(s=>s.k=='no').map(s=>s.p),top:spots().filter(s=>s.k=='top'||s.k=='play').map(s=>s.p)}})}).finally(()=>W.terminate());
+    sel=0;$('#msg').style.display='none';choice();map.invalidateSize({animate:false});drawRoute(true)}
+  catch(e){say(e.message,7000);home()}}
+function home(){ride=null;$('#sheet').innerHTML=`<h2>Waar heb je goesting in?</h2><textarea id="wish" aria-label="Beschrijf je rit" placeholder="Bv. stout met modder, naar Kasteel van Horst, 30 km"></textarea><p id="und"></p><progress id="pg" class="hid" max="1" value="0"></progress>
+ <div class="r"><button id="pf">${from?'🏁 Start gekozen':'🏁 Start: hier'}</button><button id="pt">${to?'📍 '+esc(toName||'Punt gekozen'):'📍 Doel op kaart'}</button></div><div class="r"><button class="p" id="go">Neem mij mee</button></div><div class="r"><button id="im">GPX openen</button><button id="ex">Bewaren als GPX</button></div>`;
+ const w=$('#wish');w.value=last||'';const u=()=>{const p=parse(w.value);$('#und').textContent=w.value?'Begrepen: '+p.got.join(', '):'Ik let op: braaf, stout, modder, kort, lang, lus, … km en “naar …”.'};w.oninput=()=>{last=w.value;u()};u();
+ $('#pf').onclick=()=>{if(from){from=null;drawPts();home()}else{pick='from';say('Tik je startpunt aan op de kaart.')}};
+ $('#pt').onclick=()=>{if(to){to=null;toName='';drawPts();home()}else{pick='to';say('Tik je doel aan op de kaart.')}};$('#go').onclick=go;$('#im').onclick=()=>$('#gpx').click();$('#ex').onclick=exportGPX}
+map.on('click',e=>{if(!pick)return;const p=[e.latlng.lat,e.latlng.lng];if(pick=='from')from=p;else{to=p;toName='Punt op kaart'}pick=null;drawPts();home()});
+function choice(){$('#sheet').innerHTML='<h2>Kies je lijn</h2>'+ways.map((w,i)=>`<button class="card ${i==sel?'on':''}" data-i="${i}"><b>${w.name?esc(w.name):w.km.toFixed(0)+' km'}</b><br>${w.off==null?w.km.toFixed(0)+' km uit GPX':w.off.toFixed(1)+' km onverhard ('+Math.round(100*w.off/w.km)+'%)'}${w.tops?', langs '+w.tops+' van je spots':''}</button>`).join('')+'<div class="r"><button id="bk">Terug</button><button class="p" id="st">Rijden</button></div><p id="und">Oranje is onverhard. De kaart kent niet elk verbodsbord: ter plaatse gelden de borden.</p>';
+ document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{sel=+c.dataset.i;choice();map.invalidateSize({animate:false});drawRoute(true)});$('#bk').onclick=home;$('#st').onclick=start}
+let lock;const wake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){}};document.addEventListener('visibilitychange',()=>{if(ride&&!document.hidden)wake()});
+function start(){const w=ways[sel];const cum=[0];for(let i=1;i<w.pts.length;i++)cum.push(cum[i-1]+dist(w.pts[i-1],w.pts[i]));ride={id:'t'+Date.now(),w,cum,at:0,trk:[],follow:true,str:null};wake();drawRoute();gT.clearLayers();
+ $('#sheet').innerHTML=`<div id="big"><div><b id="km">–</b> <span>km te gaan</span></div><div id="off">Wachten op gps</div></div><div class="g">${Object.entries(K).filter(x=>x[0]!='pt').map(([k,v])=>`<button data-k="${k}"><i>${v[0]}</i>${v[1]}</button>`).join('')}</div><div class="r"><button id="sr">🟡 Leuk stuk: start</button><button id="ph">📷 Foto</button></div><div class="r"><button id="ce">Volg mij</button><button id="en">Stop rit</button></div>`;
+ document.querySelectorAll('.g button').forEach(b=>b.onclick=()=>addSpot(b.dataset.k));
+ $('#ph').onclick=()=>{const id=addSpot('top');if(id){camFor=id;$('#cam').click()}};$('#ce').onclick=()=>{ride.follow=true;if(pos)map.setView(pos,16)};
+ $('#sr').onclick=()=>{if(!pos)return say('Nog geen gps.');if(ride.str==null){ride.str=ride.trk.length?ride.trk.length-1:0;$('#sr').textContent='🟡 Leuk stuk: stop';$('#sr').classList.add('on')}else endStretch()};
+ $('#en').onclick=()=>{if(ride.str!=null)endStretch();if(ride.trk.length>1){all[ride.id]={id:ride.id,kind:'track',pts:ride.trk};put(all[ride.id])}lock&&lock.release().catch(()=>{});ride=null;home();say('Rit bewaard op dit toestel.')};
+ locate();if(pos)onPos(pos)}
+function endStretch(){const p=ride.trk.slice(ride.str).map(q=>[q[0],q[1]]);ride.str=null;$('#sr').textContent='🟡 Leuk stuk: start';$('#sr').classList.remove('on');if(p.length<2)return say('Te kort om te bewaren.');const s={id:'l'+Date.now(),kind:'stretch',pts:p};all[s.id]=s;put(s);drawSpots();say('Leuk stuk bewaard.')}
+map.on('dragstart',()=>{if(ride)ride.follow=false});
+function locate(){if(watch!=null||!navigator.geolocation)return;watch=navigator.geolocation.watchPosition(p=>onPos([p.coords.latitude,p.coords.longitude],p.coords.accuracy),()=>{const o=$('#off');if(o)o.textContent='Geen gps'},{enableHighAccuracy:true,maximumAge:1000})}
+function proj(p,a,b){const k=Math.cos(p[0]*Math.PI/180),X=(b[1]-a[1])*k,Y=b[0]-a[0],l=X*X+Y*Y;const t=l?Math.max(0,Math.min(1,((p[1]-a[1])*k*X+(p[0]-a[0])*Y)/l)):0;return[dist(p,[a[0]+t*Y,a[1]+t*(b[1]-a[1])]),t]}
+function onPos(p,acc=5){pos=p;if(!me)me=L.marker(p,{icon:L.divIcon({className:'me',iconSize:[22,22]}),zIndexOffset:999}).addTo(map);me.setLatLng(p);if(!ride)return;
+ const R=ride,l=R.trk.at(-1);if(acc<40&&(!l||dist(l,p)>8)){R.trk.push([p[0],p[1],Date.now()]);L.polyline(R.trk.slice(-2).map(q=>[q[0],q[1]]),{color:'#1677ff',weight:4}).addTo(gT);if(R.trk.length%20==0)put({id:R.id,kind:'track',pts:R.trk})}
+ // eerst dicht bij het vorige punt zoeken, zodat kruisende stukken niet verspringen
+ const P=R.w.pts,scan=(lo,hi)=>{let b=[1e9,0];for(let i=Math.max(1,lo);i<Math.min(P.length,hi);i++){const [d,t]=proj(p,P[i-1],P[i]),c=R.cum[i-1]+t*(R.cum[i]-R.cum[i-1]);if(d<b[0])b=[d,c,i]}return b};
+ let b=scan(R.at-3,R.at+25);if(b[0]>40){const c=scan(1,P.length);if(c[0]<b[0]-15)b=c}if(b[0]<40)R.at=b[2];
+ $('#km').textContent=((R.cum.at(-1)-b[1])/1000).toFixed(1);const o=$('#off');o.textContent=b[0]<40?'Op de lijn':'Lijn op '+(b[0]>999?(b[0]/1000).toFixed(1)+' km':Math.round(b[0])+' m');o.style.color=b[0]<40?'var(--ok)':'var(--ac)';
+ if(R.follow)map.setView(p,Math.max(15,map.getZoom()),{animate:false})}
+function addSpot(k){if(!pos){say('Nog geen gps.');return}const s={id:'s'+Date.now(),kind:'spot',k,p:pos.slice(),note:'',t:Date.now()};all[s.id]=s;put(s);drawSpots();say(K[k][0]+' '+K[k][1]+' bewaard');return s.id}
+let camFor;$('#cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';const s=all[camFor];if(!f||!s)return;try{const i=await createImageBitmap(f),q=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*q;c.height=i.height*q;c.getContext('2d').drawImage(i,0,0,c.width,c.height);s.img=c.toDataURL('image/jpeg',.8);await put(s);say('Foto bewaard.');if(!ride)spotView(s.id)}catch(x){say('Deze foto kan ik niet lezen.')}};
+function spotView(id){if(ride)return;const s=all[id];$('#sheet').innerHTML=`<h2>${K[s.k][0]} ${K[s.k][1]}</h2><input type="text" id="nt" aria-label="Notitie" placeholder="Notitie" value="${esc(s.note)}">${s.img?`<img class="f" alt="Foto van deze spot" src="${s.img}">`:''}<div class="r"><button id="fo">📷 ${s.img?'Andere foto':'Foto'}</button><button id="hi">Hierheen</button></div><div class="r"><button id="dl">Verwijderen</button><button class="p" id="ok">Klaar</button></div>`;
+ $('#nt').onchange=e=>{s.note=e.target.value;put(s)};$('#fo').onclick=()=>{camFor=id;$('#cam').click()};$('#hi').onclick=()=>{to=s.p;toName=s.note||K[s.k][1];drawPts();home()};$('#ok').onclick=home;let sure;$('#dl').onclick=e=>{if(!sure){sure=1;e.target.textContent='Zeker?';return}del(id);delete all[id];drawSpots();home()}}
+$('#gpx').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const d=new DOMParser().parseFromString(await f.text(),'text/xml'),g=(n,t)=>[...n.getElementsByTagNameNS('*',t)],nm=n=>g(n,'name')[0]?.textContent||'',ll=n=>[+n.getAttribute('lat'),+n.getAttribute('lon')];
+ const W=[...g(d,'trk').map(t=>[t,g(t,'trkpt')]),...g(d,'rte').map(t=>[t,g(t,'rtept')])].filter(x=>x[1].length>1).map(([t,p])=>{const pts=p.map(q=>[...ll(q),0]);let k=0;for(let i=1;i<pts.length;i++)k+=dist(pts[i-1],pts[i]);return{name:nm(t),km:k/1000,off:null,pts}});
+ let n=0;for(const w of g(d,'wpt')){const p=ll(w),t=nm(w),z=t+' '+(g(w,'sym')[0]?.textContent||'');if(spots().some(s=>dist(s.p,p)<5))continue;const s={id:'s'+Date.now()+'_'+n++,kind:'spot',k:/⛔|🚓|👣|🚲|🌲|verboden|niet doen/iu.test(z)?'no':/🤠|🗻|🍄|🏖|talud|spelen/iu.test(z)?'play':/💩|modder/iu.test(z)?'mud':/😍|😻|🤩|😁|👍|\btop\b|holle weg/iu.test(z)?'top':'pt',p,note:t,t:Date.now()};all[s.id]=s;put(s)}
+ drawSpots();if(W.length){ways=W;sel=0;choice();map.invalidateSize({animate:false});drawRoute(true)}else say(n?n+' spots toegevoegd.':'Geen route of punten in dit bestand.')};
+function exportGPX(){const x=(t,p,n)=>`<trk><name>${esc(n)}</name><trkseg>${p.map(q=>`<trkpt lat="${q[0].toFixed(6)}" lon="${q[1].toFixed(6)}">${q[2]>1e6?'<time>'+new Date(q[2]).toISOString()+'</time>':''}</trkpt>`).join('')}</trkseg></trk>`;
+ const o=Object.values(all),s='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Omweg" xmlns="http://www.topografix.com/GPX/1/1">'+spots().map(s=>`<wpt lat="${s.p[0]}" lon="${s.p[1]}"><name>${esc((s.note||'').startsWith(K[s.k][0])?s.note:K[s.k][0]+' '+(s.note||K[s.k][1]))}</name></wpt>`).join('')+ways.map((w,i)=>x(0,w.pts,w.name||'Route '+(i+1)+' '+w.km.toFixed(0)+' km')).join('')+o.filter(t=>t.kind!='spot').map(t=>x(0,t.pts,t.kind=='track'?'Rit':'🟡 Leuk stuk')).join('')+'</gpx>';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/gpx+xml'}));a.download='omweg.gpx';a.click();say('GPX gemaakt. Foto’s zitten er niet in.')}
+home();open_.then(async()=>{(await tx('readonly',s=>s.getAll())).forEach(x=>all[x.id]=x);drawSpots()}).catch(()=>say('Opslag werkt hier niet. Spots gaan verloren als je sluit.'));
+if(isSecureContext){locate();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script></body></html>
