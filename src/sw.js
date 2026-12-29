@@ -1,5 +1,5 @@
 // App en bekeken kaarttegels offline houden (max 3000 tegels)
-const A='omweg-app-5',T='omweg-tegels';
+const A='omweg-app-6',T='omweg-tegels';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(A).then(c=>c.addAll(['./','manifest.json','icon.png','routes/index.json','routes/paardenstraat.json'].map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('omweg-app')&&x!=A).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const u=e.request.url;if(e.request.method!='GET')return;
