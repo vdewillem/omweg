@@ -756,7 +756,7 @@ function plan(els,opt,progress,ms){
     for(let i=1;i<pts.length;i++){if(pts[i]==pts[i-1])continue;const q=path(G,pts[i-1],pts[i],used);if(!q)return null;q.forEach(e=>used.add(e[2].id));p=p.concat(q)}
     p=despur(p);if(!p.length)return null;let d=0,u=0,f=0,rep=0,ng=0;const seen=new Set();for(const [a,b,o] of p){d+=o.d;if(o.unp)u+=o.d;if(o.foot)f+=o.d;if(o.ng)ng+=o.d;const id=a<b?a+b:b+a;if(seen.has(id))rep+=o.d;seen.add(id)}
     const tops=opt.top.filter(q=>p.some(e=>dist(q,G.pos.get(e[1]))<60)).length;
-    const sc=u-.28*(d-u)-3*rep-20*ng+1500*tops-Math.max(0,d-max)*1.2-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
+    const sc=u-.28*(d-u)-3*rep-20*ng+1500*tops-Math.max(0,d-max*1.05)*4-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
   let best=[];const keep=m=>{if(m&&!best.some(b=>Math.abs(b.sc-m.sc)<1e-6)){best.push(m);best.sort((a,b)=>b.sc-a.sc);best.length>10&&best.pop()}};
   if(!loop)keep(make([]));const t0=Date.now(),pick=a=>a[Math.random()*a.length|0];let n=0,tick=0;
   while(cand.length&&Date.now()-t0<ms){let vs;n++;
@@ -784,9 +784,9 @@ const del=id=>{const c=all.sync;if(c&&c!==all[id]&&c.base[id]){c.gone.push(id);p
 let all={},from=null,to=null,toName='',ways=[],sel=0,pos=null,ride=null,pick=null,mode='stout',last=null,watch=null;
 const spots=()=>Object.values(all).filter(x=>x.kind=='spot');
 const map=L.map('map',{zoomControl:false}).setView([50.9,4.7],11);
-const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenTopoMap, OpenStreetMap'});
-const foto=L.tileLayer.wms('https://geo.api.vlaanderen.be/OMWRGBMRVL/wms',{layers:'Ortho',maxZoom:20,attribution:'© Digitaal Vlaanderen'});
+const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',attribution:'© OpenStreetMap'}).addTo(map);
+const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,crossOrigin:'anonymous',attribution:'© OpenTopoMap, OpenStreetMap'});
+const foto=L.tileLayer.wms('https://geo.api.vlaanderen.be/OMWRGBMRVL/wms',{layers:'Ortho',maxZoom:20,crossOrigin:'anonymous',attribution:'© Digitaal Vlaanderen'});
 L.control.layers({Kaart:osm,Reliëf:topo,'Luchtfoto Vlaanderen':foto},null,{position:'topleft'}).addTo(map);
 // knoppen buiten de draaiende kaart houden
 $('#mw').classList.add('leaflet-touch');$('#mw').append(map.getContainer().querySelector('.leaflet-control-container'));$('#zi').onclick=()=>map.zoomIn(1,{animate:false});$('#zo').onclick=()=>map.zoomOut(1,{animate:false});

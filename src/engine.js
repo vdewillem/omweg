@@ -60,7 +60,7 @@ function plan(els,opt,progress,ms){
     for(let i=1;i<pts.length;i++){if(pts[i]==pts[i-1])continue;const q=path(G,pts[i-1],pts[i],used);if(!q)return null;q.forEach(e=>used.add(e[2].id));p=p.concat(q)}
     p=despur(p);if(!p.length)return null;let d=0,u=0,f=0,rep=0,ng=0;const seen=new Set();for(const [a,b,o] of p){d+=o.d;if(o.unp)u+=o.d;if(o.foot)f+=o.d;if(o.ng)ng+=o.d;const id=a<b?a+b:b+a;if(seen.has(id))rep+=o.d;seen.add(id)}
     const tops=opt.top.filter(q=>p.some(e=>dist(q,G.pos.get(e[1]))<60)).length;
-    const sc=u-.28*(d-u)-3*rep-20*ng+1500*tops-Math.max(0,d-max)*1.2-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
+    const sc=u-.28*(d-u)-3*rep-20*ng+1500*tops-Math.max(0,d-max*1.05)*4-(loop?Math.abs(d-max)*.35:0);return{p,vs,d,u,f,sc,tops}};
   let best=[];const keep=m=>{if(m&&!best.some(b=>Math.abs(b.sc-m.sc)<1e-6)){best.push(m);best.sort((a,b)=>b.sc-a.sc);best.length>10&&best.pop()}};
   if(!loop)keep(make([]));const t0=Date.now(),pick=a=>a[Math.random()*a.length|0];let n=0,tick=0;
   while(cand.length&&Date.now()-t0<ms){let vs;n++;
