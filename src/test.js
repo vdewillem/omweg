@@ -24,3 +24,10 @@ console.log('voetwegen ok');
 for(const la of[50.8472,50.8528]){const M=[la,4.615],um=[L(1,{highway:'unclassified'},A,[50.8528,4.615],B),L(2,{highway:'unclassified'},A,[50.8472,4.615],B)],lijn=Array.from({length:21},(_,j)=>[A[0]+(M[0]-A[0])*j/20,A[1]+(M[1]-A[1])*j/20]);
   assert(plan(um,{...q,nice:[lijn]},()=>{},50)[0].pts.some(p=>Math.abs(p[0]-la)<1e-6),'leuk stuk '+la)}
 console.log('leuke stukken ok');
+
+// ondergrond van een gpx: verhard, track, pad, geen weg; met 8 m gps-afwijking en een kruisende weg
+const {surface,dist:dd}=require('./engine.js'),W4=[[{highway:'residential'},4.600,4.605],[{highway:'track'},4.605,4.610],[{highway:'path'},4.610,4.615]].map(([t,a,b],i)=>L(10+i,t,[50.85,a],[50.85,b]));
+W4.push(L(20,{highway:'primary',surface:'asphalt'},[50.849,4.6075],[50.851,4.6075]));
+const gp=Array.from({length:81},(_,i)=>[50.85+(i%2?7e-5:-7e-5),4.6+i*.00025]),sf=surface(W4,gp);
+assert.equal([...new Set(sf.pts.slice(1).map(p=>p[2]))].join(),'0,1,2,3');
+const len=p=>p.slice(1).reduce((s,q,i)=>s+dd(p[i],q),0);assert(Math.abs(len(sf.pts)-len(gp))<1);for(const v of[sf.off-sf.foot,sf.foot,sf.unk])assert(Math.abs(v*1000/len(gp)-.25)<.03,'ondergrond '+v);console.log('ondergrond ok');

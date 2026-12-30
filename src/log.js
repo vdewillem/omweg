@@ -20,7 +20,7 @@ function rideView(id){const t=all[id];if(!t)return logbook();view='ride:'+id;bac
  <div class="r"><button id="bk">Terug</button><button class="p" id="rj">Opnieuw rijden</button></div><div class="r"><button id="dl">Rit verwijderen</button></div>`;
  map.invalidateSize({animate:false});map.fitBounds(pl.getBounds(),{padding:[30,30],animate:false});
  document.querySelectorAll('.sq').forEach(b=>b.onclick=()=>{map.setView(all[b.dataset.id].p,17,{animate:false});spotView(b.dataset.id)});$('#bk').onclick=logbook;
- $('#rj').onclick=()=>{ways=[{name:'Rit van '+day(t.pts[0][2]),km:s.km,off:null,pts:t.pts.map(p=>[p[0],p[1],0])}];sel=0;gV.clearLayers();view='kies';choice();map.invalidateSize({animate:false});drawRoute(true)};
+ $('#rj').onclick=()=>{ways=[{name:'Rit van '+day(t.pts[0][2]),km:s.km,off:null,pts:t.pts.map(p=>[p[0],p[1],0])}];sel=0;gV.clearLayers();view='kies';choice();map.invalidateSize({animate:false});drawRoute(true);addSurface()};
  let sure;$('#dl').onclick=e=>{if(!sure){sure=1;e.target.textContent=all.sync?'Zeker? Verdwijnt op al je toestellen':'Zeker?';return}del(id);delete all[id];logbook()}}
 // ---- koppelen ----
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),unb=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));

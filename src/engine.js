@@ -77,4 +77,21 @@ function plan(els,opt,progress,ms){
   if(!best.length)throw Error('Geen route gevonden. Probeer een ander punt of een langere rit.');
   const out=[best[0]];const alt=best.slice(1).find(b=>same(best[0],b)<.75);if(alt)out.push(alt);
   return out.map(m=>({km:m.d/1000,off:m.u/1000,foot:m.f/1000,tops:m.tops,pts:[[...G.pos.get(m.p[0][0]),0],...m.p.map(e=>[...G.pos.get(e[1]),e[2].foot?2:e[2].unp?1:0])]}))}
-if(typeof module!='undefined')module.exports={footOk,plan,build,dist,despur};
+// Ondergrond van een bestaande lijn: elk stukje van ~20 m krijgt de dichtste, meest evenwijdige weg
+// 0 verhard, 1 onverhard, 2 voetweg/pad, 3 geen weg gevonden
+function kindOf(t){const h=t.highway;if(t.surface?PAVED.has(t.surface)||/^(paved|asphalt|concrete)/.test(t.surface):t.tracktype=='grade1')return 0;
+  if(/^(path|bridleway)$/.test(h)||(h=='footway'&&t.surface))return 2;return h=='track'||t.surface?1:0}
+function surface(els,pts){const G=new Map(),D=.0005,L=.0008,put=(i,j,s)=>{const k=i+'_'+j,l=G.get(k);l?l.push(s):G.set(k,[s])};
+  for(const e of els){const t=e.tags||{};if(!t.highway||!e.geometry||/^(proposed|construction|corridor|elevator|platform)$/.test(t.highway))continue;const k=kindOf(t);
+    for(let i=1;i<e.geometry.length;i++){const a=e.geometry[i-1],b=e.geometry[i];if(!a||!b)continue;const s=[a.lat,a.lon,b.lat,b.lon,k];
+      const n=Math.ceil(Math.max(Math.abs(a.lat-b.lat)/D,Math.abs(a.lon-b.lon)/L)*2)||1,seen=new Set();for(let j=0;j<=n;j++){const u=Math.floor((a.lat+(b.lat-a.lat)*j/n)/D),v=Math.floor((a.lon+(b.lon-a.lon)*j/n)/L),q=u+'_'+v;if(!seen.has(q)){seen.add(q);put(u,v,s)}}}}
+  const st=[];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=dist(a,b),n=Math.max(1,Math.ceil(d/20)),kx=Math.cos(a[0]*Math.PI/180),dx=(b[1]-a[1])*kx,dy=b[0]-a[0],dl=Math.hypot(dx,dy)||1;
+    for(let j=0;j<n;j++){const f=(j+.5)/n,la=a[0]+(b[0]-a[0])*f,lo=a[1]+(b[1]-a[1])*f,u=Math.floor(la/D),v=Math.floor(lo/L);let best=1e9,k=3;
+      for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(const s of G.get((u+x)+'_'+(v+y))||[]){const X=(s[3]-s[1])*kx,Y=s[2]-s[0],l=X*X+Y*Y,t=l?Math.max(0,Math.min(1,((lo-s[1])*kx*X+(la-s[0])*Y)/l)):0,m=Math.hypot((s[1]+t*(s[3]-s[1])-lo)*kx,s[0]+t*Y-la)*111195;
+        if(m>25)continue;const c=l?Math.abs(X*dx+Y*dy)/(Math.sqrt(l)*dl):1,sc=m+(1-c)*25;if(sc<best){best=sc;k=s[4]}}
+      st.push({p:[a[0]+(b[0]-a[0])*(j+1)/n,a[1]+(b[1]-a[1])*(j+1)/n],end:j==n-1,k,d:d/n})}}
+  // losse uitschieters gladstrijken: meerderheid over 5 stukjes
+  const K=st.map((x,i)=>{const c=[0,0,0,0];for(let j=Math.max(0,i-2);j<=Math.min(st.length-1,i+2);j++)c[st[j].k]+=st[j].d;const m=c.indexOf(Math.max(...c));return c[x.k]>=c[m]*.9?x.k:m});
+  const out=[[pts[0][0],pts[0][1],0]],s=[0,0,0,0];st.forEach((x,i)=>{s[K[i]]+=x.d/1000;if(x.end||K[i]!=K[i+1])out.push([x.p[0],x.p[1],K[i]])});
+  return{pts:out,off:s[1]+s[2],foot:s[2],unk:s[3]}}
+if(typeof module!='undefined')module.exports={surface,footOk,plan,build,dist,despur};
