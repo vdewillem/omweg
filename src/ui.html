@@ -24,7 +24,8 @@ textarea,input[type=text]{width:100%;background:#151b19;border:1px solid var(--l
 .st{margin:6px 0 12px}a{color:var(--ok)}ol.st{padding-left:22px}ol.st li{margin:8px 0}details{margin-top:16px}summary{padding:10px 0;font-weight:600;cursor:pointer}input[type=password]{width:100%;background:#151b19;border:1px solid var(--ln);border-radius:10px;padding:12px}#qr svg{display:block;width:min(260px,70%);height:auto;margin:0 auto;background:#fff;border-radius:8px}.sq{display:flex;gap:12px;align-items:center}.sq img{width:84px;height:64px;object-fit:cover;border-radius:6px}
 .kk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.kk button{padding:6px 4px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}.kk i{font-style:normal;font-size:20px}.bk{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bk span{flex:1}.bk b{min-width:62px;text-align:center}.bk button{width:52px;padding:0;font-size:24px}
 .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.g button{min-height:76px;padding:4px;font-size:15px}.g i{display:block;font-style:normal;font-size:26px}
-progress{width:100%;height:10px;accent-color:var(--ac)}.hid{display:none!important}.sp{font-size:24px;line-height:32px;text-align:center;background:var(--bg);border-radius:50%;border:2px solid #fff}
+progress{width:100%;height:10px;accent-color:var(--ac)}.hid{display:none!important}#map.far .tp{background:none;border:0}#map.far .tp .up{display:none}#map.far .tp:after{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#ffd400;border:1.5px solid #1c2321}
+.sp{font-size:24px;line-height:32px;text-align:center;background:var(--bg);border-radius:50%;border:2px solid #fff}
 .me i{position:absolute;left:11px;top:11px;width:22px;height:22px;border-radius:50%;background:#1677ff;border:4px solid #fff;box-shadow:0 0 0 2px #0006}
 .me svg{display:none;width:44px;height:44px;overflow:visible;transform:rotate(var(--hd,0deg));transition:transform .45s ease-out}.me.dir svg{display:block}.me.dir i{display:none}img.f{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px}
 @media(min-width:1000px) and (min-height:601px){#app{flex-direction:row}#sheet{width:400px;max-height:none;border-top:0;border-left:1px solid var(--ln)}#msg{right:412px}img.f{max-height:60vh}}
@@ -52,8 +53,10 @@ L.control.layers({Kaart:osm,Reliëf:topo,'Luchtfoto Vlaanderen':foto},null,{posi
 // knoppen buiten de draaiende kaart houden
 $('#mw').classList.add('leaflet-touch');$('#mw').append(map.getContainer().querySelector('.leaflet-control-container'));$('#zi').onclick=()=>map.zoomIn(1,{animate:false});$('#zo').onclick=()=>map.zoomOut(1,{animate:false});
 const gR=L.layerGroup().addTo(map),gS=L.layerGroup().addTo(map),gP=L.layerGroup().addTo(map),gT=L.layerGroup().addTo(map);let me;new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($('#map'));
-const ico=c=>L.divIcon({className:'sp',html:'<span class="up">'+c+'</span>',iconSize:[36,36]});
-function drawSpots(){gS.clearLayers();for(const s of spots())L.marker(s.p,{icon:ico(K[s.k][0])}).addTo(gS).on('click',()=>spotView(s.id));for(const s of Object.values(all))if(s.pts&&s.kind!='track')L.polyline(s.pts.map(p=>[p[0],p[1]]),{color:'#ffd400',weight:9,opacity:.75,interactive:false}).addTo(gS)}
+const ico=(c,x='')=>L.divIcon({className:'sp'+x,html:'<span class="up">'+c+'</span>',iconSize:[36,36]});
+function drawSpots(){gS.clearLayers();for(const s of spots())L.marker(s.p,s.k=='top'?{icon:ico(K.top[0],' tp'),zIndexOffset:-500}:{icon:ico(K[s.k][0])}).addTo(gS).on('click',()=>spotView(s.id));for(const s of Object.values(all))if(s.pts&&s.kind!='track')L.polyline(s.pts.map(p=>[p[0],p[1]]),{color:'#ffd400',weight:map.getZoom()<17?4:8,opacity:.75,interactive:false,nice:1}).addTo(gS)}
+// Top is gewoon een leuk baantje: uitgezoomd een stip met dunne lijn, pas dichtbij een icoon
+function far(){const f=map.getZoom()<17;$('#map').classList.toggle('far',f);gS.eachLayer(l=>l.options.nice&&l.setStyle({weight:f?4:8}))}map.on('zoomend',far);far();
 // Top zet je vaak pas op het einde van een leuk weggetje: neem de laatste meters van je rit mee
 const BACK=[0,100,200,300,500,750,1000,1500,2000,3000];
 function rideOf(s){if(ride&&s.t>=(ride.trk[0]?.[2]||1/0))return ride.trk;const t=Object.values(all).find(t=>t.kind=='track'&&t.pts.length>1&&s.t>=t.pts[0][2]&&s.t<=t.pts.at(-1)[2]+3e5&&t.pts.some(p=>dist(p,s.p)<150));return t&&t.pts}
