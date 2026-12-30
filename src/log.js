@@ -1,8 +1,8 @@
 // ---- Logboek: ritten terugkijken, en delen tussen je toestellen via een privérepo op GitHub ----
-const LOG='vdewillem/omweg-logboek',SY=['spot','track','stretch'],gV=L.layerGroup().addTo(map);
+const LOG='vdewillem/omweg-logboek',SY=['spot','track','stretch','route'],gV=L.layerGroup().addTo(map);
 let view='home',back=home,syT,busy=false,again=false,syMsg='';
 const okId=s=>typeof s=='string'&&/^[\w.-]{2,60}$/.test(s),num=Number.isFinite,okP=p=>Array.isArray(p)&&num(p[0])&&num(p[1]);
-const valid=o=>o&&okId(o.id)&&SY.includes(o.kind)&&(o.kind=='spot'?!!K[o.k]&&okP(o.p)&&(!o.pts||Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP))&&(!o.img||/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.img)):Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP));
+const valid=o=>o&&okId(o.id)&&SY.includes(o.kind)&&(o.kind=='spot'?!!K[o.k]&&okP(o.p)&&(!o.pts||Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP))&&(!o.img||/^data:image\/jpeg;base64,[\w+/=]+$/.test(o.img)):Array.isArray(o.pts)&&o.pts.length>1&&o.pts.every(okP)&&(o.kind!='route'||num(o.km)&&(o.off==null||num(o.off))&&num(o.foot)&&num(o.unk)&&Array.isArray(o.wps)&&o.wps.every(q=>q&&okP(q.p))));
 const len=p=>{let d=0;for(let i=1;i<p.length;i++)d+=dist(p[i-1],p[i]);return d/1000};
 const tracks=()=>Object.values(all).filter(x=>x.kind=='track'&&x.id!=ride?.id&&x.pts.length>1).sort((a,b)=>b.pts[0][2]-a.pts[0][2]);
 const day=t=>num(t)?new Date(t).toLocaleString('nl-BE',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Rit',dur=m=>m<60?Math.round(m)+' min':(m/60|0)+' u '+String(Math.round(m%60)).padStart(2,'0');
@@ -55,8 +55,8 @@ async function sync(loud){const c=all.sync;if(!c)return;if(busy){again=true;retu
    await put(o,true);all[id]=o;c.base[id]=rem[id];inn++}}));
   for(const id of c.gone.slice()){if(rem[id]){const q=await api(c,'/contents/data/'+id+'.json',{method:'DELETE',body:JSON.stringify({message:'Verwijderd',sha:rem[id]})});if(!q.ok&&q.status!=404)throw bad(q)}c.gone=c.gone.filter(x=>x!=id);delete c.base[id];delete rem[id]}
   for(const o of Object.values(all)){if(!live())break;if(!SY.includes(o.kind)||o.id==ride?.id||o.id==all.ride?.rid||(!o.d&&c.base[o.id])||!valid(o))continue;const d=o.d,{d:_,...body}=o,u=new TextEncoder().encode(JSON.stringify(body));let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));
-   const q=await api(c,'/contents/data/'+o.id+'.json',{method:'PUT',body:JSON.stringify({message:{spot:'Spot',track:'Rit',stretch:'Leuk stuk'}[o.kind],content:btoa(s),...(rem[o.id]?{sha:rem[o.id]}:{})})});if(!q.ok)throw bad(q);c.base[o.id]=(await q.json()).content.sha;out++;if(all[o.id]===o&&o.d==d){delete o.d;await put(o,true)}else again=true;await put(c)}
+   const q=await api(c,'/contents/data/'+o.id+'.json',{method:'PUT',body:JSON.stringify({message:{spot:'Spot',track:'Rit',stretch:'Leuk stuk',route:'Route'}[o.kind],content:btoa(s),...(rem[o.id]?{sha:rem[o.id]}:{})})});if(!q.ok)throw bad(q);c.base[o.id]=(await q.json()).content.sha;out++;if(all[o.id]===o&&o.d==d){delete o.d;await put(o,true)}else again=true;await put(c)}
   if(live())await put(c);syMsg='Bijgewerkt om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})+'.';if(loud)say(inn||out?inn+' binnengehaald, '+out+' verstuurd.':'Alles is al bijgewerkt.')}
  catch(e){syMsg=e.st?e.message:'Bijwerken lukte niet.';if(e.st==409||e.st==422)again=true;if(loud||e.st==401)say(syMsg,8000);if(live())put(c)}
- finally{busy=false;if(inn||out||loud){drawSpots();if(view=='log')logbook()}if(again)later(5000)}}
+ finally{busy=false;if(inn||out||loud){drawSpots();if(view=='log')logbook();else if(view=='routes')routesView()}if(again)later(5000)}}
 addEventListener('online',()=>later(2000));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ride)later(1500)});
